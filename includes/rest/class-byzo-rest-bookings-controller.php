@@ -245,7 +245,9 @@ class BYZO_REST_Bookings_Controller extends BYZO_REST_Controller {
 		// extra links per booking (1.0.3). Admin and staff lists don't ask.
 		if ( isset( $args['customer_id'] ) && $args['customer_id'] ) {
 			foreach ( $result['items'] as $index => $row ) {
-				$result['items'][ $index ]['extra_actions'] = BYZO_Booking::extra_actions( $row['id'], 'account' );
+				$row                       = BYZO_Booking::for_customer( $row );
+				$row['extra_actions']      = BYZO_Booking::extra_actions( $row['id'], 'account' );
+				$result['items'][ $index ] = $row;
 			}
 		}
 
@@ -299,6 +301,11 @@ class BYZO_REST_Bookings_Controller extends BYZO_REST_Controller {
 		// matched to its actual use today.
 		$booking['manage_token'] = BYZO_Booking_Token::generate( $booking['id'], $booking['customer_email'] );
 
+		// Only whoever booked gets the meeting link, never the public item
+		// list (1.0.4).
+		$item                    = BYZO_Bookable_Item::get( $booking['bookable_item_id'] );
+		$booking['meeting_link'] = $item ? $item['meeting_link'] : null;
+
 		// An add-on's extra links for the confirmation screen (1.0.3); empty
 		// without one, and then the widget shows nothing.
 		$booking['extra_actions'] = BYZO_Booking::extra_actions( $booking['id'], 'confirmation' );
@@ -338,9 +345,8 @@ class BYZO_REST_Bookings_Controller extends BYZO_REST_Controller {
 
 	/**
 	 * Same registration logic BYZO_Customer_Auth::handle_register() uses
-	 * (email as username, byzo_customer role, links the wp_user_id onto
-	 * the customer row BYZO_Booking::create() already upserted above —
-	 * never creates a second customer row) — not called directly from
+	 * (email as username, byzo_customer role, linked to its customer
+	 * record only once the email is confirmed) — not called directly from
 	 * there since this is a JSON REST request, not an admin-post form
 	 * submit, but the underlying steps are identical. Silently no-ops
 	 * (returns a WP_Error, not a fatal) when customer_accounts_enabled is
@@ -375,13 +381,10 @@ class BYZO_REST_Bookings_Controller extends BYZO_REST_Controller {
 			return $user_id;
 		}
 
-		// The booking's own create() call already upserted this customer
-		// row (by email) before this method ever runs — link onto it
-		// rather than upserting again, so we never risk creating a second
-		// row for the same email.
-		if ( ! empty( $booking['customer_id'] ) ) {
-			BYZO_Customer::update( $booking['customer_id'], array( 'wp_user_id' => $user_id ) );
-		}
+		// Not linked to the booking's customer record: that record also
+		// holds every earlier booking with this email, and nothing has
+		// proven yet that it is theirs (see BYZO_Email_Confirm).
+		BYZO_Email_Confirm::send( $user_id );
 
 		wp_set_current_user( $user_id );
 		wp_set_auth_cookie( $user_id, true );
@@ -500,7 +503,9 @@ class BYZO_REST_Bookings_Controller extends BYZO_REST_Controller {
 			return $result;
 		}
 
-		return rest_ensure_response( BYZO_Booking::get( $id ) );
+		$booking = BYZO_Booking::get( $id );
+
+		return rest_ensure_response( BYZO_Staff::can_access_booking( $id ) ? $booking : BYZO_Booking::for_customer( $booking ) );
 	}
 
 	/**
@@ -542,7 +547,7 @@ class BYZO_REST_Bookings_Controller extends BYZO_REST_Controller {
 			return $result;
 		}
 
-		return rest_ensure_response( BYZO_Booking::get( $id ) );
+		return rest_ensure_response( BYZO_Booking::for_customer( BYZO_Booking::get( $id ) ) );
 	}
 
 	/**
@@ -800,7 +805,7 @@ class BYZO_REST_Bookings_Controller extends BYZO_REST_Controller {
 			return $result;
 		}
 
-		$updated = BYZO_Booking::get( $booking['id'] );
+		$updated = BYZO_Booking::for_customer( BYZO_Booking::get( $booking['id'] ) );
 		// The booking may only now be confirmed, so the confirmation screen
 		// asks again for an add-on's links (1.0.3).
 		$updated['extra_actions'] = BYZO_Booking::extra_actions( $booking['id'], 'confirmation' );

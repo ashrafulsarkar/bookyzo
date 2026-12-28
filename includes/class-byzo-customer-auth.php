@@ -73,6 +73,11 @@ class BYZO_Customer_Auth {
 	 */
 	public static function redirect_customer_away_from_wp_admin( $redirect_to, $requested_redirect_to, $user ) {
 		if ( $user instanceof WP_User && in_array( 'byzo_customer', (array) $user->roles, true ) ) {
+			// Logging in from the "confirm your email" page goes back to it.
+			if ( false !== strpos( (string) $requested_redirect_to, BYZO_Email_Confirm::QUERY_VAR . '=1' ) ) {
+				return wp_validate_redirect( $requested_redirect_to, home_url( '/' ) );
+			}
+
 			return self::build_redirect_target();
 		}
 
@@ -95,7 +100,7 @@ class BYZO_Customer_Auth {
 		// The referer can still carry the previous attempt's ?error=/?mode=
 		// (a failed register, then a successful one) — drop them so a
 		// success doesn't land on the dashboard with a stale error.
-		$base = remove_query_arg( array( 'error', 'mode', 'welcome' ), wp_get_referer() ?: home_url( '/' ) );
+		$base = remove_query_arg( array( 'error', 'mode', 'welcome', 'confirm' ), wp_get_referer() ?: home_url( '/' ) );
 
 		return $args ? add_query_arg( $args, $base ) : $base;
 	}
@@ -123,6 +128,8 @@ class BYZO_Customer_Auth {
 				return __( 'Incorrect email or password.', 'bookyzo' );
 			case 'registration_failed':
 				return __( 'Could not create your account. Please try again.', 'bookyzo' );
+			case 'rate_limited':
+				return __( 'Too many attempts. Please try again in a few minutes.', 'bookyzo' );
 			case 'expired':
 				return __( 'This form has expired. Please try again.', 'bookyzo' );
 			default:
@@ -151,6 +158,9 @@ class BYZO_Customer_Auth {
 		if ( strlen( $password ) < 8 ) {
 			self::redirect_with_error( 'weak_password', 'register' );
 		}
+		if ( is_wp_error( BYZO_Public_Guard::check_rate_limit( 'signup_' ) ) ) {
+			self::redirect_with_error( 'rate_limited', 'register' );
+		}
 		if ( email_exists( $email ) ) {
 			self::redirect_with_error( 'email_taken', 'register' );
 		}
@@ -169,15 +179,10 @@ class BYZO_Customer_Auth {
 			self::redirect_with_error( 'registration_failed', 'register' );
 		}
 
-		// Links to an existing guest-created row by email rather than
-		// duplicating (DETAILED-SPEC.md §A11) — upsert_by_email() itself is
-		// reused unchanged; wp_user_id is set in a second, explicit step
-		// since that column is new to this class, not part of the
-		// booking-upsert flow upsert_by_email() otherwise serves.
-		$customer_id = BYZO_Customer::upsert_by_email( $name, $email );
-		if ( $customer_id ) {
-			BYZO_Customer::update( $customer_id, array( 'wp_user_id' => $user_id ) );
-		}
+		// Never linked to a customer record here: nothing has proven yet
+		// that this email is theirs, and the record may hold a guest's
+		// bookings. BYZO_Email_Confirm links it once they confirm.
+		BYZO_Email_Confirm::send( $user_id );
 
 		wp_set_current_user( $user_id );
 		wp_set_auth_cookie( $user_id, true );

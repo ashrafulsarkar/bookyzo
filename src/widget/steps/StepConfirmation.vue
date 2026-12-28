@@ -36,8 +36,8 @@
       {{ sprintf(/*! translators: 1: date, 2: time — until when the booking can be cancelled or changed for free. */ __('Free cancellation until %1$s at %2$s. The link to cancel or change it is in your email.', 'bookyzo'), formatDate(booking.local_cancellation_deadline), formatTime(booking.local_cancellation_deadline)) }}
     </p>
 
-    <p v-if="item?.meeting_link" class="location">
-      <a :href="item.meeting_link" target="_blank" rel="noopener noreferrer">{{ __('Join meeting link', 'bookyzo') }}</a>
+    <p v-if="booking?.meeting_link" class="location">
+      <a :href="booking.meeting_link" target="_blank" rel="noopener noreferrer">{{ __('Join meeting link', 'bookyzo') }}</a>
     </p>
     <!-- QR e-ticket and invoice (QA report 2026-09-22 B10) — a guest has no
          customer account to fetch them from, so they're offered here, via
@@ -63,7 +63,7 @@
          present at all when the widget actually sent create_account:true;
          a booking that succeeded is never blocked or hidden behind this,
          it's purely an acknowledgment of the secondary action. -->
-    <p v-if="booking?.account_created" class="account-note">{{ __('Your account has been created — you\'re now logged in.', 'bookyzo') }}</p>
+    <p v-if="booking?.account_created" class="account-note">{{ __('Your account has been created and you\'re logged in. Open the link we\'ve emailed you to confirm your address, and your bookings will show in your account.', 'bookyzo') }}</p>
     <p v-else-if="booking?.account_error" class="account-note account-note--error">{{ sprintf(/*! translators: %s: error message. */ __('Your booking was made, but the account couldn\'t be created: %s', 'bookyzo'), booking.account_error) }}</p>
   </div>
 </template>

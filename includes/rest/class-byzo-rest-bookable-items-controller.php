@@ -207,12 +207,11 @@ class BYZO_REST_Bookable_Items_Controller extends BYZO_REST_Controller {
 					'capacity'          => $item['capacity'],
 					// A table's smallest party (QA report 2026-09-26 §4.10).
 					'min_party_size'    => $item['min_party_size'],
-					// location/meeting_link added 2026-09-05 (Phase 1.6) — the
-					// widget's confirmation step shows these when set
-					// (FEATURES.md A2), so the public whitelist needs them
-					// same as every other guest-visible field here.
+					// location added 2026-09-05 (Phase 1.6) — the widget's
+					// confirmation step shows it when set (FEATURES.md A2).
+					// meeting_link is left out (1.0.4): anyone could read it
+					// here without booking; POST /bookings returns it.
 					'location'          => $item['location'],
-					'meeting_link'      => $item['meeting_link'],
 					// Which location it's at (QA report §6.1 A1) — null
 					// unless a locations add-on placed it.
 					'location_id'       => $item['location_id'],

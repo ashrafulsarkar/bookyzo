@@ -64,6 +64,7 @@ class BYZO_Plugin {
 		require_once BYZO_PLUGIN_DIR . 'includes/class-byzo-staff.php';
 		require_once BYZO_PLUGIN_DIR . 'includes/class-byzo-customer.php';
 		require_once BYZO_PLUGIN_DIR . 'includes/class-byzo-customer-auth.php';
+		require_once BYZO_PLUGIN_DIR . 'includes/class-byzo-email-confirm.php';
 		require_once BYZO_PLUGIN_DIR . 'includes/class-byzo-availability.php';
 		require_once BYZO_PLUGIN_DIR . 'includes/class-byzo-slot-generator.php';
 		require_once BYZO_PLUGIN_DIR . 'includes/class-byzo-slot.php';
@@ -118,6 +119,7 @@ class BYZO_Plugin {
 		BYZO_Marketing::init();
 		BYZO_Privacy::init();
 		BYZO_Customer_Auth::init();
+		BYZO_Email_Confirm::init();
 		BYZO_Public_Widget::init();
 		BYZO_Account_Widget::init();
 		BYZO_Notifications::init();

@@ -4,7 +4,7 @@ Tags: booking calendar, appointment booking, event booking, table reservation, s
 Requires at least: 6.3
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.3
+Stable tag: 1.0.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -259,6 +259,17 @@ The admin app, the booking widget and the account page are Vue apps, built with 
 
 == Changelog ==
 
+= 1.0.4 - 28-12-2026 =
+* Security: A new customer account now shows bookings only after its email address is confirmed. Before, on sites with customer accounts turned on, registering with a guest's email address opened that guest's bookings. Thanks to Lavish Gangwar (https://github.com/MrVempiree) for reporting it.
+* Security: Names, phone numbers and other text in the bookings CSV export can no longer run as spreadsheet formulas. Thanks to kta1kri (https://github.com/kta1kri) for reporting it.
+* Security: An event booking is accepted only with a ticket type that belongs to that event, and a visitor can no longer leave the ticket type out. A booking that can't be saved gives its tickets back.
+* Security: Staff-only booking notes and tags are no longer included in what a customer's account or booking link receives.
+* Security: A guest booking no longer changes the saved name and phone number of a customer who has an account.
+* Security: Creating accounts is limited per visitor, so the form can't be used to send many emails.
+* Security: The booking form's answers and attendee names have a sensible size limit, and there can't be more attendees than places booked.
+* Security: Stripe webhook events older than 5 minutes are refused.
+* Tweak: An item's meeting link is given only after booking, not in the public list of items.
+
 = 1.0.3 - 13-11-2026 =
 * Fix: A payment that arrives after its booking's hold has expired now takes the place again if it is still free, or marks the booking for refund and emails you and the customer. Before, it was recorded as paid on a cancelled booking with no notice. Thanks to PeepSo for flagging it.
 * Fix: Two changes to the same booking at the same moment (for example an automatic cancellation and a payment confirmation) can no longer release a place twice.
@@ -294,6 +305,9 @@ The admin app, the booking widget and the account page are Vue apps, built with 
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.0.4 =
+Security release: customer accounts must confirm their email address before they show bookings, the bookings CSV export is safe to open in a spreadsheet, and event ticket types are checked. Update as soon as you can.
 
 = 1.0.3 =
 Fixes late online payments on released bookings and a rare double release of a place. Adds a short online-payment hold, and per-item buffer time and cancellation cut-off.

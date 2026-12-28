@@ -162,7 +162,13 @@ class BYZO_Account_Widget {
 
 		$page_url = self::current_page_url();
 
+		$pending = BYZO_Email_Confirm::is_pending( wp_get_current_user() );
+
 		return array(
+			// A new account sees no bookings until its email is confirmed.
+			'confirmEmail'    => $pending ? wp_get_current_user()->user_email : '',
+			'confirmResent'   => $pending && isset( $_GET['confirm'] ), // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only picks the message.
+			'resendUrl'       => $pending ? BYZO_Customer_Auth::form_url( BYZO_Email_Confirm::ACTION_RESEND ) : '',
 			'state'           => $state,
 			'mode'            => $mode,
 			'errorMessage'    => BYZO_Customer_Auth::error_message( $error ),

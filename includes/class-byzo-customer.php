@@ -355,6 +355,10 @@ class BYZO_Customer {
 	 * what was true THEN"). Never touches `tags`/`notes` — those are
 	 * admin-curated fields a booking has no opinion about.
 	 *
+	 * A record that belongs to an account keeps its details unless that
+	 * account (or an admin or staff login) is the one booking: a guest who
+	 * types someone's email hasn't shown it is theirs (1.0.4).
+	 *
 	 * @return int Customer ID.
 	 */
 	public static function upsert_by_email( $name, $email, $phone = '' ) {
@@ -375,6 +379,10 @@ class BYZO_Customer {
 			);
 
 			return is_wp_error( $id ) ? 0 : $id;
+		}
+
+		if ( $existing['wp_user_id'] && get_current_user_id() !== (int) $existing['wp_user_id'] && ! current_user_can( 'manage_options' ) && ! BYZO_Staff::is_staff() ) {
+			return (int) $existing['id'];
 		}
 
 		$patch = array();
@@ -445,7 +453,7 @@ class BYZO_Customer {
 		// Added Phase 1.7 step 2 (DETAILED-SPEC.md §A11) — links this row to
 		// a real WP account once registered. Not part of the public REST
 		// controller's writable fields (no route passes it); only
-		// BYZO_Customer_Auth sets it, via array_key_exists (not isset) so
+		// BYZO_Email_Confirm sets it, via array_key_exists (not isset) so
 		// a null explicitly clears the link if ever needed.
 		if ( array_key_exists( 'wp_user_id', $data ) ) {
 			$out['wp_user_id'] = null === $data['wp_user_id'] ? null : absint( $data['wp_user_id'] );

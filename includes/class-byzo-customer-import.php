@@ -87,7 +87,9 @@ class BYZO_Customer_Import {
 			$rows[] = array(
 				'name'  => $assoc['name'] ?? '',
 				'email' => $assoc['email'] ?? '',
-				'phone' => $assoc['phone'] ?? '',
+				// A quote put there by an export's formula guard isn't part
+				// of the number ("'+880 1700-000000").
+				'phone' => preg_replace( "/^'(?=[=+\-@])/", '', $assoc['phone'] ?? '' ),
 				'notes' => $assoc['notes'] ?? '',
 				'tags'  => $assoc['tags'] ?? '',
 			);

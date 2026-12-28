@@ -67,6 +67,22 @@
   margin-bottom: 16px;
 }
 
+.bookyzo-account__notice {
+  background: var(--byzo-primary-light);
+  border-radius: var(--byzo-radius-sm);
+  padding: 12px 14px;
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+
+.bookyzo-account__notice p {
+  margin: 0;
+}
+
+.bookyzo-account__notice p + p {
+  margin-top: 8px;
+}
+
 .bookyzo-account__field {
   margin-bottom: 14px;
 }

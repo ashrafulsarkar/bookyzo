@@ -108,3 +108,26 @@ function byzo_pro_activate_url() {
 		admin_url( 'plugins.php' )
 	);
 }
+
+/**
+ * Writes one row of a CSV export that is safe to open in a spreadsheet.
+ *
+ * Names and phone numbers come from guests, and a spreadsheet runs a cell
+ * that starts with = + - or @ as a formula, so such a cell gets a leading
+ * quote. Plain numbers (including "+8801700000000") can't be formulas and
+ * stay as they are. fputcsv()'s backslash escaping is off because it isn't
+ * CSV: a value containing \" would close its cell early and could start a
+ * formula in the next one.
+ *
+ * @param resource $out   An open writable stream.
+ * @param array    $cells
+ */
+function byzo_put_csv_row( $out, $cells ) {
+	$safe = array();
+	foreach ( $cells as $cell ) {
+		$cell   = (string) $cell;
+		$safe[] = '' !== $cell && ! is_numeric( $cell ) && false !== strpos( "=+-@\t\r\n", $cell[0] ) ? "'" . $cell : $cell;
+	}
+
+	fputcsv( $out, $safe, ',', '"', '' );
+}

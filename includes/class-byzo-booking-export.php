@@ -71,7 +71,7 @@ class BYZO_Booking_Export {
 	 * @return int Number of booking rows written.
 	 */
 	public static function stream_csv( $out, $args ) {
-		fputcsv( $out, array( 'ID', 'Customer Name', 'Customer Email', 'Customer Phone', 'Bookable Item', 'Party Size', 'Date', 'Time', 'Status', 'Payment Status', 'Payment Amount' ) );
+		byzo_put_csv_row( $out, array( 'ID', 'Customer Name', 'Customer Email', 'Customer Phone', 'Bookable Item', 'Party Size', 'Date', 'Time', 'Status', 'Payment Status', 'Payment Amount' ) );
 
 		$items_by_id = self::items_by_id();
 		$written     = 0;
@@ -95,7 +95,7 @@ class BYZO_Booking_Export {
 					$time  = $start->format( 'H:i' );
 				}
 
-				fputcsv(
+				byzo_put_csv_row(
 					$out,
 					array(
 						$booking['id'],

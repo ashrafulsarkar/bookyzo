@@ -1297,6 +1297,11 @@ class BYZO_Booking {
 			return new WP_Error( 'byzo_party_too_small', sprintf( _n( 'This table is for parties of at least %d person.', 'This table is for parties of at least %d people.', $slot_item['min_party_size'], 'bookyzo' ), $slot_item['min_party_size'] ), array( 'status' => 400 ) );
 		}
 
+		$tier_check = self::check_ticket_tier( $slot_item, $validated['ticket_tier_id'] ?? null );
+		if ( is_wp_error( $tier_check ) ) {
+			return $tier_check;
+		}
+
 		// A code that can't be used stops the booking before any place is
 		// taken, with the reason (QA report §6.1 A2).
 		if ( ! empty( $validated['discount_code'] ) ) {
@@ -1420,11 +1425,71 @@ class BYZO_Booking {
 		if ( false === $inserted ) {
 			// Booking insert failed after capacity was already taken — release it back rather than leaking a phantom hold.
 			self::release_slot_capacity( $slot['id'], $party_size, $slot_item );
+			if ( $ticket_tier_id ) {
+				do_action( 'byzo_release_ticket_tier', $ticket_tier_id, $party_size );
+			}
 
 			return new WP_Error( 'byzo_db_error', __( 'Could not create booking.', 'bookyzo' ) );
 		}
 
 		return (int) $wpdb->insert_id;
+	}
+
+	/**
+	 * Whether the ticket type sent with a booking is one this item sells
+	 * (1.0.4). The tier sets the price, so another event's cheaper tier, or
+	 * none at all, must not decide what this one costs. Admins, and staff on
+	 * their own items, may still book without a tier.
+	 *
+	 * @param array|null $item           The item being booked.
+	 * @param int|null   $ticket_tier_id Requested tier.
+	 * @return true|WP_Error
+	 */
+	private static function check_ticket_tier( $item, $ticket_tier_id ) {
+		// Nothing sells ticket types on this site.
+		if ( ! $item || ! has_filter( 'byzo_ticket_tiers_for_bookable_item' ) ) {
+			return true;
+		}
+
+		/** This filter is documented in includes/rest/class-byzo-rest-ticket-tiers-controller.php */
+		$tiers = (array) apply_filters( 'byzo_ticket_tiers_for_bookable_item', array(), $item['id'] );
+		$ids   = array_map( 'intval', wp_list_pluck( $tiers, 'id' ) );
+
+		if ( $ticket_tier_id ) {
+			return in_array( (int) $ticket_tier_id, $ids, true )
+				? true
+				: new WP_Error( 'byzo_tier_sold_out', __( 'This ticket type just sold out. Please pick another.', 'bookyzo' ), array( 'status' => 409 ) );
+		}
+
+		/**
+		 * Filters whether a visitor has to pick a ticket type for this item.
+		 *
+		 * @param bool  $required Default: whether any ticket type is on sale.
+		 * @param array $item     The bookable item.
+		 */
+		$required = (bool) apply_filters( 'byzo_ticket_tier_required', ! empty( $ids ), $item );
+		if ( ! $required || BYZO_Staff::can_access_item( $item['id'] ) ) {
+			return true;
+		}
+
+		return $ids
+			? new WP_Error( 'byzo_tier_required', __( 'Please choose a ticket type.', 'bookyzo' ), array( 'status' => 400 ) )
+			: new WP_Error( 'byzo_tier_sold_out', __( 'Tickets for this event are sold out.', 'bookyzo' ), array( 'status' => 409 ) );
+	}
+
+	/**
+	 * A booking as its own customer may see it: without the staff-only
+	 * notes and tags (1.0.4).
+	 *
+	 * @param array|null $booking A get()/query() row.
+	 * @return array|null
+	 */
+	public static function for_customer( $booking ) {
+		if ( is_array( $booking ) ) {
+			unset( $booking['internal_notes'], $booking['tags'] );
+		}
+
+		return $booking;
 	}
 
 	/**
@@ -2702,7 +2767,7 @@ class BYZO_Booking {
 			'party_size'     => $party_size,
 			// No 'payment_amount' here — see create()'s comment; it's
 			// always server-computed, never accepted from client input.
-			'custom_fields'  => isset( $data['custom_fields'] ) && is_array( $data['custom_fields'] ) ? $data['custom_fields'] : array(),
+			'custom_fields'  => self::sanitize_custom_fields( $data['custom_fields'] ?? array() ),
 			// addon_ids (Phase 2 step 17, DETAILED-SPEC.md §3 B6) — just
 			// ids, never prices; attempt_create_on_slot() resolves the
 			// real price server-side via byzo_resolve_addons.
@@ -2715,7 +2780,8 @@ class BYZO_Booking {
 			// no name is dropped rather than stored blank. No capability
 			// gate here — same "Free stores the shape, Pro's widget UI is
 			// the only thing that ever populates it" split as custom_fields.
-			'attendees'      => self::sanitize_attendees( $data['attendees'] ?? array() ),
+			// No more names than places booked (1.0.4).
+			'attendees'      => array_slice( self::sanitize_attendees( $data['attendees'] ?? array() ), 0, $party_size ),
 			// cart_id (Phase 2 step 14, DETAILED-SPEC.md §3 B6) — an opaque
 			// grouping token Pro's own cart-checkout flow generates
 			// client-side (a random string, not sequential, so it never
@@ -2741,6 +2807,32 @@ class BYZO_Booking {
 	}
 
 	/**
+	 * Form answers by field id. Anyone can post these, so only plain values
+	 * (or a flat list of them) of a sane length and number are kept (1.0.4).
+	 *
+	 * @param mixed $fields Client-submitted map of field id => answer.
+	 * @return array
+	 */
+	private static function sanitize_custom_fields( $fields ) {
+		$clean = static function ( $value ) {
+			return is_string( $value ) ? mb_substr( sanitize_textarea_field( $value ), 0, 2000 ) : $value;
+		};
+
+		$out = array();
+		foreach ( array_slice( is_array( $fields ) ? $fields : array(), 0, 50, true ) as $key => $value ) {
+			$key = is_int( $key ) ? $key : mb_substr( sanitize_text_field( $key ), 0, 100 );
+
+			if ( null === $value || is_scalar( $value ) ) {
+				$out[ $key ] = $clean( $value );
+			} elseif ( is_array( $value ) ) {
+				$out[ $key ] = array_map( $clean, array_slice( array_filter( $value, 'is_scalar' ), 0, 50 ) );
+			}
+		}
+
+		return $out;
+	}
+
+	/**
 	 * @param mixed $attendees Client-submitted array of { name, email? }.
 	 * @return array Sanitized entries; any entry with no non-empty name is dropped.
 	 */
@@ -2755,7 +2847,7 @@ class BYZO_Booking {
 				continue;
 			}
 
-			$name = sanitize_text_field( $attendee['name'] );
+			$name = mb_substr( sanitize_text_field( $attendee['name'] ), 0, 190 );
 			if ( '' === $name ) {
 				continue;
 			}

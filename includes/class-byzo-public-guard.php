@@ -60,12 +60,22 @@ class BYZO_Public_Guard {
 		return self::check_rate_limit();
 	}
 
-	private static function check_rate_limit() {
+	/**
+	 * Counts the current visitor against the limit check_booking_request()
+	 * uses and says whether they are still within it. Public for forms that
+	 * don't come through the REST API, such as creating an account, which
+	 * emails whatever address was typed (1.0.4).
+	 *
+	 * @param string $bucket What is being counted; each has its own count, so
+	 *                       sign-ups never use up a shared address's bookings.
+	 * @return true|WP_Error
+	 */
+	public static function check_rate_limit( $bucket = '' ) {
 		$max    = (int) apply_filters( 'byzo_booking_rate_limit_max', self::RATE_LIMIT_MAX );
 		$window = (int) apply_filters( 'byzo_booking_rate_limit_window', self::RATE_LIMIT_WINDOW );
 
 		$ip  = self::client_ip();
-		$key = 'byzo_rl_' . md5( $ip );
+		$key = 'byzo_rl_' . $bucket . md5( $ip );
 
 		$count = (int) get_transient( $key );
 		if ( $count >= $max ) {

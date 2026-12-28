@@ -219,12 +219,24 @@ class BYZO_Stripe {
 		}
 
 		$timestamp = $parts['t'][0];
+
+		/**
+		 * Filters how old, in seconds, a signed Stripe event may be. Stripe
+		 * signs every retry again, so only a copy of an earlier request is
+		 * refused. 300 is what Stripe's own libraries use; 0 turns the check
+		 * off (a server whose clock is wrong).
+		 *
+		 * @param int $tolerance
+		 */
+		$tolerance = (int) apply_filters( 'byzo_stripe_webhook_tolerance', 300 );
 		$signed_payload = $timestamp . '.' . $raw_payload;
 		$expected = hash_hmac( 'sha256', $signed_payload, $webhook_secret );
 
 		foreach ( $parts['v1'] as $candidate ) {
 			if ( hash_equals( $expected, $candidate ) ) {
-				return true;
+				return $tolerance > 0 && abs( time() - (int) $timestamp ) > $tolerance
+					? new WP_Error( 'byzo_signature_expired', __( 'This Stripe event is too old.', 'bookyzo' ), array( 'status' => 400 ) )
+					: true;
 			}
 		}
 

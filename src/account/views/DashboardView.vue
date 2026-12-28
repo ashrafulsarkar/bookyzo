@@ -1,7 +1,16 @@
 <template>
   <h1>{{ justRegistered ? __('Welcome', 'bookyzo') : __('Welcome back', 'bookyzo') }}<template v-if="displayName">, {{ displayName }}</template></h1>
 
-  <p v-if="loading" class="bookyzo-account__empty">{{ __('Loading your bookings…', 'bookyzo') }}</p>
+  <!-- Bookings only show once the email is confirmed: the server returns
+       none before that, so "no bookings yet" would be misleading. -->
+  <div v-if="confirmEmail" class="bookyzo-account__notice">
+    <p>{{ sprintf(/*! translators: %s: the customer's email address. */ __('Confirm your email address to see your bookings. We\'ve sent a link to %s.', 'bookyzo'), confirmEmail) }}</p>
+    <p v-if="confirmResent">{{ __('We\'ve sent it again. It can take a minute to arrive; check your spam folder too.', 'bookyzo') }}</p>
+    <form v-else method="post" :action="resendUrl">
+      <button type="submit" class="bookyzo-account__btn bookyzo-account__btn--link">{{ __('Send the link again', 'bookyzo') }}</button>
+    </form>
+  </div>
+  <p v-else-if="loading" class="bookyzo-account__empty">{{ __('Loading your bookings…', 'bookyzo') }}</p>
   <p v-else-if="loadError" class="bookyzo-account__empty">{{ __('Couldn\'t load your bookings. Please refresh the page.', 'bookyzo') }}</p>
   <p v-else-if="bookings.length === 0" class="bookyzo-account__empty">{{ __('You don\'t have any bookings yet.', 'bookyzo') }}</p>
   <ul v-else class="bookyzo-account__booking-list">
@@ -90,6 +99,10 @@ const props = defineProps({
   pdfInvoiceEnabled: { type: Boolean, default: false },
   qrTicketEnabled: { type: Boolean, default: false },
   sections: { type: Array, default: () => [] },
+  // The address still to be confirmed; empty once it is.
+  confirmEmail: { type: String, default: '' },
+  confirmResent: { type: Boolean, default: false },
+  resendUrl: { type: String, default: '' },
   // { business, email, phone } — who to contact once it's too late (1.0.3).
   contact: { type: Object, default: () => ({}) },
 });
@@ -100,6 +113,7 @@ const loadError    = ref(false);
 const cancellingId = ref(null);
 
 onMounted(async () => {
+  if (props.confirmEmail) return;
   try {
     bookings.value = await getMyBookings();
   } catch (e) {
