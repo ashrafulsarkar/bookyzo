@@ -69,16 +69,26 @@ class BYZO_Booking_Cancel {
 	public static function render( $booking_id, $token, $already_cancelled ) {
 		$booking = BYZO_Booking::get( $booking_id );
 
+		// The id is sequential, so without the booking's own token the page
+		// must not say anything about it. Dropped here rather than in the
+		// template, which a theme can override.
+		if ( $booking && ! BYZO_Booking_Token::verify( $booking_id, $booking['customer_email'], $token ) ) {
+			$booking = null;
+		}
+
 		$state   = 'error';
 		$message = __( 'This link is invalid or has expired.', 'bookyzo' );
 		$item    = null;
 
-		if ( $already_cancelled ) {
-			$state = 'cancelled';
-		} elseif ( $booking && BYZO_Booking_Token::verify( $booking_id, $booking['customer_email'], $token ) ) {
+		if ( $booking ) {
 			$item = BYZO_Bookable_Item::get( $booking['bookable_item_id'] );
 
 			if ( 'cancelled' === $booking['status'] ) {
+				// The redirect flag only picks the wording ("just cancelled"
+				// or "already cancelled"); the status decides the state.
+				if ( $already_cancelled ) {
+					$state = 'cancelled';
+				}
 				$message = __( 'This booking has already been cancelled.', 'bookyzo' );
 			} elseif ( ! in_array( $booking['status'], array( 'pending', 'confirmed' ), true ) ) {
 				$message = __( 'This booking can no longer be cancelled online.', 'bookyzo' );

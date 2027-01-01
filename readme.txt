@@ -4,7 +4,7 @@ Tags: booking calendar, appointment booking, event booking, table reservation, s
 Requires at least: 6.3
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.4
+Stable tag: 1.0.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -259,6 +259,10 @@ The admin app, the booking widget and the account page are Vue apps, built with 
 
 == Changelog ==
 
+= 1.0.5 - 01-01-2027 =
+* Security: The "Manage your booking" page now shows a booking's details only when the link carries that booking's own valid token. Before, anyone who opened the page with a booking number could see that booking's date and time, number of people and total. Names, email addresses and phone numbers were not shown, and bookings could not be changed this way. Thanks to kta1kri (https://github.com/kta1kri) for reporting it.
+* Fix: The same page says "Booking cancelled" only when the booking really has been cancelled.
+
 = 1.0.4 - 28-12-2026 =
 * Security: A new customer account now shows bookings only after its email address is confirmed. Before, on sites with customer accounts turned on, registering with a guest's email address opened that guest's bookings. Thanks to Lavish Gangwar (https://github.com/MrVempiree) for reporting it.
 * Security: Names, phone numbers and other text in the bookings CSV export can no longer run as spreadsheet formulas. Thanks to kta1kri (https://github.com/kta1kri) for reporting it.
@@ -305,6 +309,9 @@ The admin app, the booking widget and the account page are Vue apps, built with 
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.0.5 =
+Security release: the manage-booking page no longer shows a booking's date, number of people and total without a valid link. Update as soon as you can.
 
 = 1.0.4 =
 Security release: customer accounts must confirm their email address before they show bookings, the bookings CSV export is safe to open in a spreadsheet, and event ticket types are checked. Update as soon as you can.
